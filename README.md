@@ -1,0 +1,2 @@
+# Mindkoto
+AI Study Assistent
