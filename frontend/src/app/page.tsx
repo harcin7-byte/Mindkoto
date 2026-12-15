@@ -4,6 +4,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import {
   uploadPDF,
+  processYouTube,
   generateStudyOutputs,
   type UploadResponse,
   type GenerateResponse,
@@ -810,30 +811,34 @@ function ResourceContent({
 export default function Home() {
   const [file, setFile] = useState<File | null>(null);
   const [upload, setUpload] = useState<UploadResponse | null>(null);
+  const [sourceType, setSourceType] = useState<"pdf" | "youtube">("pdf");
+  const [youtubeUrl, setYoutubeUrl] = useState("");
   const [result, setResult] = useState<GenerateResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState("English");
+  const [customLanguage, setCustomLanguage] = useState("");
   const [error, setError] = useState("");
   const [activeResource, setActiveResource] =
     useState<ResourceKey>("explained_notes");
 
   async function handleUpload() {
-    if (!file) {
+    if (sourceType === "youtube" && !youtubeUrl.trim()) {
+      setError("Enter a YouTube video URL first.");
+      return;
+    }
+    if (sourceType === "pdf" && !file) {
       setError("Please select a PDF first.");
       return;
     }
-
-    if (
-      file.type !== "application/pdf" &&
-      !file.name.toLowerCase().endsWith(".pdf")
-    ) {
+    if (sourceType === "pdf" && file &&
+      file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
       setError("Only PDF files are supported.");
       return;
     }
 
     const maxPdfSizeMb = Number(process.env.NEXT_PUBLIC_MAX_PDF_SIZE_MB ?? "20");
-    if (file.size > maxPdfSizeMb * 1024 * 1024) {
+    if (sourceType === "pdf" && file && file.size > maxPdfSizeMb * 1024 * 1024) {
       setError(`PDF size cannot exceed ${maxPdfSizeMb} MB.`);
       return;
     }
@@ -844,7 +849,9 @@ export default function Home() {
     setResult(null);
 
     try {
-      const response = await uploadPDF(file);
+      const response = sourceType === "youtube"
+        ? await processYouTube(youtubeUrl.trim())
+        : await uploadPDF(file!);
       setUpload(response);
     } catch (err) {
       setError(
@@ -862,7 +869,15 @@ export default function Home() {
     setError("");
 
     try {
-      const response = await generateStudyOutputs(upload.source_id,selectedLanguage);
+      const language = selectedLanguage === "Other"
+        ? customLanguage.trim()
+        : selectedLanguage;
+      if (!language) {
+        setError("Enter the language for your study resources.");
+        setGenerating(false);
+        return;
+      }
+      const response = await generateStudyOutputs(upload.source_id, language);
 
       console.log("MINDKOTO GENERATED OUTPUT:", response);
 
@@ -962,12 +977,22 @@ export default function Home() {
               </h3>
 
               <p className="mt-1 text-sm text-slate-500">
-                Upload a PDF and let MindKoto prepare your study
-                resources.
+                Choose a PDF or YouTube video and let MindKoto prepare your study resources.
               </p>
             </div>
 
-            <label className="flex min-h-44 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-indigo-200 bg-indigo-50/40 p-6 text-center transition hover:border-indigo-400 hover:bg-indigo-50">
+            <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Source type">
+              {(["pdf", "youtube"] as const).map((type) => (
+                <button key={type} type="button" onClick={() => {
+                  setSourceType(type); setUpload(null); setResult(null); setError("");
+                }} aria-pressed={sourceType === type}
+                  className={`rounded-xl px-4 py-2 text-sm font-semibold ${sourceType === type ? "bg-indigo-600 text-white" : "border border-slate-200 text-slate-600"}`}>
+                  {type === "pdf" ? "PDF Upload" : "YouTube Link"}
+                </button>
+              ))}
+            </div>
+
+            {sourceType === "pdf" ? <label className="flex min-h-44 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-indigo-200 bg-indigo-50/40 p-6 text-center transition hover:border-indigo-400 hover:bg-indigo-50">
               <span className="text-3xl">↑</span>
 
               <span className="mt-3 text-sm font-bold text-slate-800">
@@ -989,15 +1014,31 @@ export default function Home() {
                   setError("");
                 }}
               />
-            </label>
+            </label> : <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+              <label htmlFor="youtube-url" className="mb-2 block text-sm font-semibold text-slate-700">YouTube video URL</label>
+              <input id="youtube-url" type="url" value={youtubeUrl} onChange={(event) => {
+                setYoutubeUrl(event.target.value); setUpload(null); setResult(null); setError("");
+              }} placeholder="https://www.youtube.com/watch?v=..."
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-indigo-400" />
+              <p className="mt-2 text-xs text-slate-500">MindKoto reads available captions; it does not download the video.</p>
+            </div>}
+
+            <div className="mt-5 grid gap-2 sm:max-w-sm">
+              <label htmlFor="output-language" className="text-sm font-semibold text-slate-700">Study resource language</label>
+              <select id="output-language" value={selectedLanguage} onChange={(event) => setSelectedLanguage(event.target.value)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+                {["English", "Hinglish", "Hindi", "Bengali", "Spanish", "French", "German", "Other"].map((language) => <option key={language}>{language}</option>)}
+              </select>
+              {selectedLanguage === "Other" && <input value={customLanguage} onChange={(event) => setCustomLanguage(event.target.value)} placeholder="Enter a language" aria-label="Other language" className="rounded-xl border border-slate-200 px-4 py-3 text-sm" />}
+            </div>
 
             <div className="mt-5 flex flex-wrap gap-3">
               <button
                 onClick={handleUpload}
-                disabled={!file || loading || generating}
+                disabled={(sourceType === "pdf" ? !file : !youtubeUrl.trim()) || loading || generating}
                 className="rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-40"
               >
-                {loading ? "Processing PDF..." : "Upload PDF"}
+                {loading ? (sourceType === "pdf" ? "Processing PDF..." : "Processing video...") : (sourceType === "pdf" ? "Upload PDF" : "Process Video")}
               </button>
 
               {upload && (
@@ -1022,11 +1063,11 @@ export default function Home() {
             {upload && (
               <div className="mt-5 rounded-xl border border-emerald-100 bg-emerald-50 p-4">
                 <p className="text-sm font-bold text-emerald-800">
-                  ✓ PDF processed successfully
+                  {upload.source_type === "youtube" ? "Video transcript processed successfully" : "PDF processed successfully"}
                 </p>
 
                 <p className="mt-1 text-xs text-emerald-700">
-                  {upload.filename} · {upload.total_pages} pages ·{" "}
+                  {upload.source_type === "youtube" ? upload.video_title : `${upload.filename} · ${upload.total_pages} pages`} ·{" "}
                   {upload.stored_chunks} chunks indexed
                 </p>
               </div>

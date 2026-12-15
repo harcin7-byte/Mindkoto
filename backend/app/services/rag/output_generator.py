@@ -47,7 +47,7 @@ def retrieve_source_context(
 
     chunks.sort(
         key=lambda item: (
-            item["metadata"].get("page_number", 0),
+            item["metadata"].get("start_time", item["metadata"].get("page_number", 0)),
             item["metadata"].get("chunk_index", 0)
         )
     )
@@ -60,12 +60,19 @@ def build_source_context(chunks: List[Dict[str, Any]]) -> str:
     context_parts = []
 
     for chunk in chunks:
-        page = chunk["metadata"].get("page_number", "Unknown")
+        metadata = chunk["metadata"]
+        if "start_time" in metadata:
+            start = max(0, int(float(metadata["start_time"])))
+            end = max(start, int(float(metadata.get("end_time", start))))
+            source = f"[Video timestamp {start // 60:02d}:{start % 60:02d}–{end // 60:02d}:{end % 60:02d}]"
+        else:
+            page = metadata.get("page_number", "Unknown")
+            source = f"[Source page {page}]"
         content = chunk.get("text", "").strip()
 
         if content:
             context_parts.append(
-                f"[Source page {page}]\n{content}"
+                f"{source}\n{content}"
             )
 
     return "\n\n".join(context_parts)
@@ -212,6 +219,7 @@ IMPORTANT PRESERVATION RULES:
 - Keep all JSON keys and field names exactly as specified.
 - Translate the values inside JSON fields into the selected language.
 - Keep source page numbers unchanged.
+- Preserve video timestamps when citing transcript material.
 - Keep Mermaid syntax, reserved keywords and diagram structure valid.
 - Translate diagram labels and descriptions where practical.
 - Do not change the factual meaning of the source.
@@ -231,6 +239,7 @@ SOURCE RULES:
 - Explain concepts in simple student-friendly language.
 - Preserve important technical terminology.
 - Include source page numbers where available.
+- For video sources, do not invent page numbers: use an empty source_pages list and cite the provided timestamp in the relevant text where useful.
 - Return one valid JSON object only.
 - Do not use Markdown fences.
 - Do not add introductory or concluding text outside JSON.
@@ -401,9 +410,7 @@ def generate_study_outputs(
     chunks = retrieve_source_context(source_id)
 
     if not chunks:
-        raise ValueError(
-            "No indexed content found for this source. Upload the PDF again."
-        )
+        raise ValueError("No indexed content found for this source. Process the source again.")
 
     context = build_source_context(chunks)
 

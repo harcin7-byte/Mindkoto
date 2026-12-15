@@ -9,3 +9,4 @@ torch==2.8.0+cpu
 sentence-transformers
 vercel-blob>=0.5.0
 json-repair
+youtube-transcript-api==1.2.6

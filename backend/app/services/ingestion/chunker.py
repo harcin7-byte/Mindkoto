@@ -80,3 +80,53 @@ def chunk_pages(
             })
 
     return all_chunks
+
+
+def chunk_transcript(
+    segments: List[Dict],
+    chunk_size: int = 1200,
+    overlap: int = 200,
+) -> List[Dict]:
+    """Chunk transcript captions while retaining their time range."""
+    all_chunks = []
+    buffered = []
+    buffered_size = 0
+
+    def emit(items):
+        if not items:
+            return
+        text = " ".join(item["text"] for item in items)
+        all_chunks.append({
+            "chunk_id": len(all_chunks) + 1,
+            "chunk_index": len(all_chunks),
+            "start_time": float(items[0]["start"]),
+            "end_time": float(items[-1]["start"]) + float(items[-1].get("duration", 0)),
+            "text": text,
+        })
+
+    for segment in segments:
+        text = " ".join(str(segment.get("text", "")).split())
+        if not text:
+            continue
+        item = {
+            "start": float(segment.get("start", 0)),
+            "duration": float(segment.get("duration", 0)),
+            "text": text,
+        }
+        if buffered and buffered_size + len(text) > chunk_size:
+            emit(buffered)
+            # Preserve short context overlap at the segment boundary.
+            overlap_items = []
+            size = 0
+            for previous in reversed(buffered):
+                if size + len(previous["text"]) > overlap:
+                    break
+                overlap_items.insert(0, previous)
+                size += len(previous["text"])
+            buffered = overlap_items
+            buffered_size = size
+        buffered.append(item)
+        buffered_size += len(text)
+
+    emit(buffered)
+    return all_chunks

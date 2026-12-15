@@ -1,6 +1,6 @@
 # MindKoto
 
-MindKoto turns text based study PDFs into structured learning materials. Upload a PDF to extract and index its text, then generate explained notes, diagrams, flashcards, a quick revision sheet, and important topics with a short test.
+MindKoto turns study PDFs and YouTube captions into structured learning materials. Select English, Hinglish, Hindi, or another language, then generate explained notes, diagrams, flashcards, a quick revision sheet, and important topics with a short test.
 
 ## Project status
 
@@ -12,8 +12,9 @@ MindKoto turns text based study PDFs into structured learning materials. Upload 
 ## Features
 
 - Upload text based PDF files up to 20 MB locally (production accepts PDFs up to 4 MB because of Vercel function request limits).
+- Process public YouTube videos when captions are available. MindKoto extracts transcript text and timestamps without downloading video files; caption availability depends on the video.
 - Extract selectable PDF text, split it into chunks, and index it with multilingual embeddings. Local development stores vectors in ChromaDB; production stores vectors and PDFs in private Vercel Blob storage.
-- Generate study resources in a selected language using the Groq API.
+- Generate all five study resources in a selected language using the Groq API. PDF page references and YouTube transcript timestamps are included in source context.
 - Check backend health at `/health` and browse API documentation at `/docs` while the backend is running.
 
 Scanned PDFs without selectable text are not processed; OCR is not currently included.
@@ -77,7 +78,8 @@ Open [http://localhost:3000](http://localhost:3000). Keep the backend running wh
 | `GET` | `/` | API welcome/status response |
 | `GET` | `/health` | Health check |
 | `POST` | `/api/v1/sources/ingest` | Upload and index a PDF (`multipart/form-data`, field `file`) |
-| `POST` | `/api/v1/sources/{source_id}/generate?language=English` | Generate study materials for an uploaded PDF |
+| `POST` | `/api/v1/sources/youtube` | Process a YouTube URL with publicly available captions (`application/json`, `{ "url": "..." }`) |
+| `POST` | `/api/v1/sources/{source_id}/generate?language=English` | Generate study materials for an indexed PDF or YouTube transcript |
 
 ## Deploy
 

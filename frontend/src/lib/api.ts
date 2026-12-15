@@ -1,17 +1,21 @@
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
-export interface UploadResponse {
+export interface SourceResponse {
   success: boolean;
   source_id: string;
-  filename: string;
+  source_type?: "pdf" | "youtube";
+  filename?: string;
+  video_title?: string;
   status: string;
-  total_pages: number;
-  extracted_pages: number;
+  total_pages?: number;
+  extracted_pages?: number;
   total_chunks: number;
   stored_chunks: number;
   message: string;
 }
+
+export type UploadResponse = SourceResponse;
 
 export interface GenerateResponse {
   success: boolean;
@@ -55,6 +59,18 @@ export async function uploadPDF(file: File): Promise<UploadResponse> {
   });
 
   return handleResponse<UploadResponse>(response);
+}
+
+export async function processYouTube(url: string): Promise<SourceResponse> {
+  if (!API_URL) {
+    throw new Error("API URL is missing. Check frontend/.env.local");
+  }
+  const response = await fetch(`${API_URL}/api/v1/sources/youtube`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url }),
+  });
+  return handleResponse<SourceResponse>(response);
 }
 
 export async function generateStudyOutputs(

@@ -56,8 +56,12 @@ def store_chunks(source_id: str, chunks: List[Dict]) -> int:
     metadatas = [
         {
             "source_id": source_id,
-            "page_number": chunk["page_number"],
-            "chunk_index": chunk["chunk_index"],
+            **{
+                key: value
+                for key, value in chunk.items()
+                if key not in {"chunk_id", "text"} and value is not None
+                and isinstance(value, (str, int, float, bool))
+            },
         }
         for chunk in chunks
     ]
@@ -95,8 +99,11 @@ def search_chunks(query: str, source_id: str, top_k: int = 5) -> List[Dict]:
                 "text": chunk["text"],
                 "metadata": {
                     "source_id": source_id,
-                    "page_number": chunk["page_number"],
-                    "chunk_index": chunk["chunk_index"],
+                    **{
+                        key: value
+                        for key, value in chunk.items()
+                        if key not in {"chunk_id", "text"} and value is not None
+                    },
                 },
                 "distance": 1.0 - similarity,
             }

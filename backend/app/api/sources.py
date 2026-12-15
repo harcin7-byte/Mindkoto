@@ -5,8 +5,10 @@ from pathlib import Path
 from uuid import uuid4
 
 from app.services.ingestion.pdf_parser import extract_pdf_content
-from app.services.ingestion.chunker import chunk_pages
+from app.services.ingestion.chunker import chunk_pages, chunk_transcript
 from app.services.rag.vector_store import store_chunks
+from app.services.ingestion.youtube_transcript import extract_youtube_transcript
+from pydantic import BaseModel, Field
 
 router = APIRouter(
     prefix="/api/v1/sources",
@@ -20,6 +22,10 @@ if not os.getenv("BLOB_STORE_ID"):
 
 MAX_FILE_SIZE_MB = int(os.getenv("MAX_UPLOAD_MB", "20"))
 MAX_FILE_SIZE = MAX_FILE_SIZE_MB * 1024 * 1024
+
+
+class YouTubeRequest(BaseModel):
+    url: str = Field(min_length=8, max_length=2048)
 
 
 @router.post("/ingest")
@@ -116,3 +122,40 @@ async def ingest_pdf(file: UploadFile = File(...)):
 
     finally:
         await file.close()
+
+
+@router.post("/youtube")
+def ingest_youtube(request: YouTubeRequest):
+    try:
+        video = extract_youtube_transcript(request.url)
+        chunks = chunk_transcript(video["segments"])
+        if not chunks:
+            raise HTTPException(status_code=422, detail="No usable transcript captions were found.")
+
+        source_id = str(uuid4())
+        for chunk in chunks:
+            chunk["video_title"] = video["title"]
+            chunk["video_id"] = video["video_id"]
+            chunk["transcript_language"] = video["language_code"]
+        stored_chunks = store_chunks(source_id=source_id, chunks=chunks)
+        return {
+            "success": True,
+            "source_id": source_id,
+            "source_type": "youtube",
+            "video_id": video["video_id"],
+            "video_title": video["title"],
+            "transcript_language": video["language_code"],
+            "status": "ready",
+            "total_chunks": len(chunks),
+            "stored_chunks": stored_chunks,
+            "message": "Video transcript processed and indexed successfully.",
+        }
+    except HTTPException:
+        raise
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except Exception as error:
+        raise HTTPException(
+            status_code=502,
+            detail="Video processing failed while extracting captions or creating embeddings.",
+        ) from error
