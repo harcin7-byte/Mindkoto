@@ -13,7 +13,7 @@ MindKoto turns study PDFs and YouTube captions into structured learning material
 
 - Upload text based PDF files up to 20 MB locally (production accepts PDFs up to 4 MB because of Vercel function request limits).
 - Process public YouTube videos when captions are available. MindKoto extracts transcript text and timestamps without downloading video files; caption availability depends on the video.
-- YouTube may block transcript requests from Vercel's cloud IPs. For production YouTube ingestion, configure rotating residential proxy credentials in the backend Vercel project with `YOUTUBE_PROXY_USERNAME` and `YOUTUBE_PROXY_PASSWORD`, or configure a rotating proxy URL with `YOUTUBE_PROXY_URL`. Keep these values private.
+- YouTube may block transcript requests from Vercel's cloud IPs even when a video is public and has captions. MindKoto reports this as an access limitation; it does not route around YouTube's block.
 - Extract selectable PDF text, split it into chunks, and index it with multilingual embeddings. Local development stores vectors in ChromaDB; production stores vectors and PDFs in private Vercel Blob storage.
 - Generate all five study resources in a selected language using the Groq API. PDF page references and YouTube transcript timestamps are included in source context.
 - Check backend health at `/health` and browse API documentation at `/docs` while the backend is running.
