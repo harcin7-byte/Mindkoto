@@ -1028,7 +1028,7 @@ export default function Home() {
                 <p className="mt-2 text-xs text-slate-500">MindKoto first tries available captions without downloading the video.</p>
               </div>
               <div>
-                <label htmlFor="transcript-text" className="mb-2 block text-sm font-semibold text-slate-700">Transcript (optional fallback)</label>
+                <label htmlFor="transcript-text" className="mb-2 block text-sm font-semibold text-slate-700">Transcript</label>
                 <textarea id="transcript-text" value={transcriptText} onChange={(event) => {
                   setTranscriptText(event.target.value); setUpload(null); setResult(null); setError("");
                 }} rows={6} maxLength={150000} placeholder="If automatic captions cannot be fetched, paste the transcript here"
