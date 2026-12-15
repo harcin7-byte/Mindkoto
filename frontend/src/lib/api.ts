@@ -1,0 +1,76 @@
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
+
+export interface UploadResponse {
+  success: boolean;
+  source_id: string;
+  filename: string;
+  status: string;
+  total_pages: number;
+  extracted_pages: number;
+  total_chunks: number;
+  stored_chunks: number;
+  message: string;
+}
+
+export interface GenerateResponse {
+  success: boolean;
+  source_id: string;
+  status: string;
+  language?: string;
+  retrieved_chunks: number;
+  outputs: {
+    explained_notes: Record<string, unknown>;
+    flowcharts_and_diagrams: Record<string, unknown>;
+    flashcards: Array<Record<string, unknown>>;
+    quick_revision_sheet: Record<string, unknown>;
+    important_topics_and_quick_test: Record<string, unknown>;
+  };
+  message: string;
+}
+
+async function handleResponse<T>(response: Response): Promise<T> {
+  if (!response.ok) {
+    const error = await response.json().catch(() => null);
+
+    throw new Error(
+      error?.detail || `Request failed with status ${response.status}`
+    );
+  }
+
+  return response.json() as Promise<T>;
+}
+
+export async function uploadPDF(file: File): Promise<UploadResponse> {
+  if (!API_URL) {
+    throw new Error("API URL is missing. Check frontend/.env.local");
+  }
+
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await fetch(`${API_URL}/api/v1/sources/ingest`, {
+    method: "POST",
+    body: formData,
+  });
+
+  return handleResponse<UploadResponse>(response);
+}
+
+export async function generateStudyOutputs(
+  sourceId: string,
+  language: string = "English"
+): Promise<GenerateResponse> {
+  if (!API_URL) {
+    throw new Error("API URL is missing. Check frontend/.env.local");
+  }
+
+  const response = await fetch(
+    `${API_URL}/api/v1/sources/${sourceId}/generate?language=${encodeURIComponent(language)}`,
+    {
+      method: "POST",
+    }
+  );
+
+  return handleResponse<GenerateResponse>(response);
+}

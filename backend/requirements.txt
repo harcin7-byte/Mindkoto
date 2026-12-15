@@ -1,0 +1,12 @@
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+sqlalchemy
+alembic
+asyncpg
+python-multipart
+pypdf
+openai
+sentence-transformers
+chromadb
