@@ -17,7 +17,7 @@ app.add_middleware(
     allow_origins=[
         "http://localhost:3000",
         "http://127.0.0.1:3000",
-        *([os.environ["FRONTEND_ORIGIN"]] if os.getenv("FRONTEND_ORIGIN") else []),
+        *([origin.strip() for origin in os.getenv("FRONTEND_ORIGIN", "").split(",") if origin.strip()]),
     ],
     allow_credentials=True,
     allow_methods=["*"],

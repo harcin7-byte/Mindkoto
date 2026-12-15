@@ -6,7 +6,7 @@ MindKoto turns text based study PDFs into structured learning materials. Upload 
 
 - **Frontend:** Next.js app in `frontend/`.
 - **Backend:** FastAPI service in `backend/`.
-- **Production frontend:** [frontend-three-rouge-n0x88y3x6p.vercel.app](https://frontend-three-rouge-n0x88y3x6p.vercel.app).
+- **Production frontend:** [mindkoto.vercel.app](https://mindkoto.vercel.app).
 - **Production backend:** [MindKoto API](https://mindkoto-api.vercel.app) ([health](https://mindkoto-api.vercel.app/health), [API docs](https://mindkoto-api.vercel.app/docs)). FastAPI runs as a separate Vercel project; private Vercel Blob storage keeps uploaded PDFs and embeddings available across serverless requests.
 
 ## Features
