@@ -1,5 +1,6 @@
 
 from fastapi import APIRouter, UploadFile, File, HTTPException
+import os
 from pathlib import Path
 from uuid import uuid4
 
@@ -14,9 +15,11 @@ router = APIRouter(
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 UPLOAD_DIR = BACKEND_DIR / "uploads"
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+if not os.getenv("BLOB_STORE_ID"):
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-MAX_FILE_SIZE = 20 * 1024 * 1024
+MAX_FILE_SIZE_MB = int(os.getenv("MAX_UPLOAD_MB", "20"))
+MAX_FILE_SIZE = MAX_FILE_SIZE_MB * 1024 * 1024
 
 
 @router.post("/ingest")
@@ -39,7 +42,7 @@ async def ingest_pdf(file: UploadFile = File(...)):
     if len(file_bytes) > MAX_FILE_SIZE:
         raise HTTPException(
             status_code=413,
-            detail="PDF size cannot exceed 20 MB."
+            detail=f"PDF size cannot exceed {MAX_FILE_SIZE_MB} MB."
         )
 
     if not file_bytes.startswith(b"%PDF-"):
@@ -76,8 +79,19 @@ async def ingest_pdf(file: UploadFile = File(...)):
         )
 
         # 4. Save original PDF
-        file_path = UPLOAD_DIR / f"{source_id}.pdf"
-        file_path.write_bytes(file_bytes)
+        if os.getenv("BLOB_STORE_ID"):
+            from vercel.blob import sync as blob
+
+            blob.put_blob(
+                f"mindkoto/uploads/{source_id}.pdf",
+                file_bytes,
+                access="private",
+                content_type="application/pdf",
+                allow_overwrite=True,
+            )
+        else:
+            file_path = UPLOAD_DIR / f"{source_id}.pdf"
+            file_path.write_bytes(file_bytes)
 
         return {
             "success": True,

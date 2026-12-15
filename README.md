@@ -7,12 +7,12 @@ MindKoto turns text based study PDFs into structured learning materials. Upload 
 - **Frontend:** Next.js app in `frontend/`.
 - **Backend:** FastAPI service in `backend/`.
 - **Production frontend:** [frontend-three-rouge-n0x88y3x6p.vercel.app](https://frontend-three-rouge-n0x88y3x6p.vercel.app).
-- **Production backend:** Not configured yet. The deployed frontend needs a public backend URL to support PDF uploads and study generation. The local frontend setting points to `127.0.0.1` and is not suitable for production.
+- **Production backend:** [MindKoto API](https://mindkoto-api.vercel.app) ([health](https://mindkoto-api.vercel.app/health), [API docs](https://mindkoto-api.vercel.app/docs)). FastAPI runs as a separate Vercel project; private Vercel Blob storage keeps uploaded PDFs and embeddings available across serverless requests.
 
 ## Features
 
-- Upload PDF files up to 20 MB.
-- Extract selectable PDF text, split it into chunks, and index it with multilingual embeddings in ChromaDB.
+- Upload text based PDF files up to 20 MB locally (production accepts PDFs up to 4 MB because of Vercel function request limits).
+- Extract selectable PDF text, split it into chunks, and index it with multilingual embeddings. Local development stores vectors in ChromaDB; production stores vectors and PDFs in private Vercel Blob storage.
 - Generate study resources in a selected language using the Groq API.
 - Check backend health at `/health` and browse API documentation at `/docs` while the backend is running.
 
@@ -32,7 +32,7 @@ Start the backend first. From the repository root, create and activate a Python 
 cd backend
 py -m venv .venv
 .venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-local.txt
 ```
 
 Create `backend/.env` and add your Groq API key:
@@ -84,10 +84,10 @@ Open [http://localhost:3000](http://localhost:3000). Keep the backend running wh
 The Next.js frontend is deployed on Vercel with `frontend/` as its project root. To deploy it yourself, create a Vercel project using that root directory and set this production environment variable:
 
 ```env
-NEXT_PUBLIC_API_URL=https://your-public-api-host
+NEXT_PUBLIC_API_URL=https://mindkoto-api.vercel.app
 ```
 
-The backend must be deployed separately to a host that supports the Python dependencies in `backend/requirements.txt`. Set `GROQ_API_KEY` in that host's environment and configure FastAPI CORS in `backend/app/main.py` to allow the deployed frontend origin. The backend stores uploaded PDFs in `backend/uploads/` and its ChromaDB index in `backend/data/chroma/`; use persistent storage if those files need to survive service restarts. Do not commit API keys or other secrets.
+Deploy the backend as its own Vercel project using `backend/` as the project root. Configure `GROQ_API_KEY`, `FRONTEND_ORIGIN`, and `MAX_UPLOAD_MB=4` in the backend project, and connect a private Vercel Blob store for persistent PDF and embedding storage. Set the frontend project's `NEXT_PUBLIC_API_URL` to the backend production URL and `NEXT_PUBLIC_MAX_PDF_SIZE_MB=4`. Keep API keys in the deployment environment; do not commit them.
 
 ## Repository layout
 

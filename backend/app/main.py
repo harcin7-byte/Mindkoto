@@ -4,6 +4,7 @@ from app.core.config import settings
 from app.api.sources import router as sources_router
 from app.api.generate import router as generate_router
 from fastapi.middleware.cors import CORSMiddleware
+import os
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -16,6 +17,7 @@ app.add_middleware(
     allow_origins=[
         "http://localhost:3000",
         "http://127.0.0.1:3000",
+        *([os.environ["FRONTEND_ORIGIN"]] if os.getenv("FRONTEND_ORIGIN") else []),
     ],
     allow_credentials=True,
     allow_methods=["*"],

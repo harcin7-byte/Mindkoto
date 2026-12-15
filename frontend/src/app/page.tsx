@@ -832,8 +832,9 @@ export default function Home() {
       return;
     }
 
-    if (file.size > 20 * 1024 * 1024) {
-      setError("PDF size cannot exceed 20 MB.");
+    const maxPdfSizeMb = Number(process.env.NEXT_PUBLIC_MAX_PDF_SIZE_MB ?? "20");
+    if (file.size > maxPdfSizeMb * 1024 * 1024) {
+      setError(`PDF size cannot exceed ${maxPdfSizeMb} MB.`);
       return;
     }
 
@@ -974,7 +975,7 @@ export default function Home() {
               </span>
 
               <span className="mt-2 text-xs text-slate-400">
-                PDF format · Maximum 20 MB
+                PDF format · Maximum {process.env.NEXT_PUBLIC_MAX_PDF_SIZE_MB ?? "20"} MB
               </span>
 
               <input

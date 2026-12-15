@@ -1,12 +1,11 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
 fastapi
-uvicorn[standard]
 pydantic
 pydantic-settings
-sqlalchemy
-alembic
-asyncpg
 python-multipart
 pypdf
 openai
+torch==2.8.0+cpu
 sentence-transformers
-chromadb
+vercel-blob>=0.5.0
+json-repair
