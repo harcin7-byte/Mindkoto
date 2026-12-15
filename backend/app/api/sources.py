@@ -7,7 +7,10 @@ from uuid import uuid4
 from app.services.ingestion.pdf_parser import extract_pdf_content
 from app.services.ingestion.chunker import chunk_pages, chunk_transcript
 from app.services.rag.vector_store import store_chunks
-from app.services.ingestion.youtube_transcript import extract_youtube_transcript
+from app.services.ingestion.youtube_transcript import (
+    TranscriptAccessBlockedError,
+    extract_youtube_transcript,
+)
 from pydantic import BaseModel, Field
 
 router = APIRouter(
@@ -152,6 +155,8 @@ def ingest_youtube(request: YouTubeRequest):
         }
     except HTTPException:
         raise
+    except TranscriptAccessBlockedError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     except Exception as error:

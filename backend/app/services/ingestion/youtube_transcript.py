@@ -1,6 +1,7 @@
 """YouTube URL validation, public metadata, and caption extraction."""
 
 import json
+import os
 import re
 from urllib.error import URLError
 from urllib.parse import parse_qs, urlparse
@@ -9,6 +10,39 @@ from urllib.request import Request, urlopen
 
 
 VIDEO_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{11}$")
+
+
+class TranscriptAccessBlockedError(Exception):
+    """The host network is blocked from retrieving YouTube captions."""
+
+
+def _transcript_client():
+    from youtube_transcript_api import YouTubeTranscriptApi
+
+    proxy_url = os.getenv("YOUTUBE_PROXY_URL", "").strip()
+    proxy_username = os.getenv("YOUTUBE_PROXY_USERNAME", "").strip()
+    proxy_password = os.getenv("YOUTUBE_PROXY_PASSWORD", "").strip()
+
+    if proxy_url:
+        from youtube_transcript_api.proxies import GenericProxyConfig
+
+        return YouTubeTranscriptApi(
+            proxy_config=GenericProxyConfig(http_url=proxy_url, https_url=proxy_url)
+        )
+    if proxy_username or proxy_password:
+        if not proxy_username or not proxy_password:
+            raise ValueError(
+                "Both YOUTUBE_PROXY_USERNAME and YOUTUBE_PROXY_PASSWORD are required."
+            )
+        from youtube_transcript_api.proxies import WebshareProxyConfig
+
+        return YouTubeTranscriptApi(
+            proxy_config=WebshareProxyConfig(
+                proxy_username=proxy_username,
+                proxy_password=proxy_password,
+            )
+        )
+    return YouTubeTranscriptApi()
 
 
 def parse_video_id(url: str) -> str:
@@ -47,11 +81,9 @@ def _video_title(video_id: str) -> str:
 
 
 def extract_youtube_transcript(url: str) -> dict:
-    from youtube_transcript_api import YouTubeTranscriptApi
-
     video_id = parse_video_id(url)
     title = _video_title(video_id)
-    api = YouTubeTranscriptApi()
+    api = _transcript_client()
 
     try:
         transcripts = api.list(video_id)
@@ -73,6 +105,11 @@ def extract_youtube_transcript(url: str) -> dict:
     except ValueError:
         raise
     except Exception as error:
+        if type(error).__name__ in {"RequestBlocked", "IpBlocked", "RetryError"}:
+            raise TranscriptAccessBlockedError(
+                "YouTube is blocking transcript requests from this server. "
+                "A rotating residential proxy must be configured in the backend Vercel environment."
+            ) from error
         # Avoid exposing implementation details or upstream response data.
         raise ValueError(
             "Captions are unavailable for this video. Check that captions are enabled and the video is publicly accessible."
