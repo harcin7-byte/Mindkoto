@@ -812,7 +812,7 @@ function ResourceContent({
 export default function Home() {
   const [file, setFile] = useState<File | null>(null);
   const [upload, setUpload] = useState<UploadResponse | null>(null);
-  const [sourceType, setSourceType] = useState<"pdf" | "youtube" | "transcript">("pdf");
+  const [sourceType, setSourceType] = useState<"pdf" | "youtube">("pdf");
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [transcriptText, setTranscriptText] = useState("");
   const [result, setResult] = useState<GenerateResponse | null>(null);
@@ -827,14 +827,6 @@ export default function Home() {
   async function handleUpload() {
     if (sourceType === "youtube" && !youtubeUrl.trim()) {
       setError("Enter a YouTube video URL first.");
-      return;
-    }
-    if (sourceType === "transcript" && !youtubeUrl.trim()) {
-      setError("Enter the YouTube video URL for this transcript.");
-      return;
-    }
-    if (sourceType === "transcript" && !transcriptText.trim()) {
-      setError("Paste the video transcript first.");
       return;
     }
     if (sourceType === "pdf" && !file) {
@@ -860,10 +852,10 @@ export default function Home() {
 
     try {
       const response = sourceType === "youtube"
-        ? await processYouTube(youtubeUrl.trim())
-        : sourceType === "transcript"
+        ? transcriptText.trim()
           ? await processTranscript(youtubeUrl.trim(), transcriptText.trim())
-          : await uploadPDF(file!);
+          : await processYouTube(youtubeUrl.trim())
+        : await uploadPDF(file!);
       setUpload(response);
     } catch (err) {
       setError(
@@ -994,12 +986,12 @@ export default function Home() {
             </div>
 
             <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Source type">
-              {(["pdf", "youtube", "transcript"] as const).map((type) => (
+              {(["pdf", "youtube"] as const).map((type) => (
                 <button key={type} type="button" onClick={() => {
                   setSourceType(type); setUpload(null); setResult(null); setError("");
                 }} aria-pressed={sourceType === type}
                   className={`rounded-xl px-4 py-2 text-sm font-semibold ${sourceType === type ? "bg-indigo-600 text-white" : "border border-slate-200 text-slate-600"}`}>
-                  {type === "pdf" ? "PDF Upload" : type === "youtube" ? "YouTube Link" : "Paste Transcript"}
+                  {type === "pdf" ? "PDF Upload" : "YouTube Link"}
                 </button>
               ))}
             </div>
@@ -1026,29 +1018,22 @@ export default function Home() {
                   setError("");
                 }}
               />
-            </label> : sourceType === "youtube" ? <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
-              <label htmlFor="youtube-url" className="mb-2 block text-sm font-semibold text-slate-700">YouTube video URL</label>
-              <input id="youtube-url" type="url" value={youtubeUrl} onChange={(event) => {
-                setYoutubeUrl(event.target.value); setUpload(null); setResult(null); setError("");
-              }} placeholder="https://www.youtube.com/watch?v=..."
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-indigo-400" />
-              <p className="mt-2 text-xs text-slate-500">MindKoto reads captions when YouTube permits access; it does not download the video.</p>
-              <p className="mt-1 text-xs text-slate-500">If automatic transcript access is blocked, use Paste Transcript.</p>
-            </div> : <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-5">
+            </label> : <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-5">
               <div>
-                <label htmlFor="transcript-video-url" className="mb-2 block text-sm font-semibold text-slate-700">YouTube video URL</label>
-                <input id="transcript-video-url" type="url" value={youtubeUrl} onChange={(event) => {
+                <label htmlFor="youtube-url" className="mb-2 block text-sm font-semibold text-slate-700">YouTube video URL</label>
+                <input id="youtube-url" type="url" value={youtubeUrl} onChange={(event) => {
                   setYoutubeUrl(event.target.value); setUpload(null); setResult(null); setError("");
                 }} placeholder="https://www.youtube.com/watch?v=..."
                   className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-indigo-400" />
+                <p className="mt-2 text-xs text-slate-500">MindKoto first tries available captions without downloading the video.</p>
               </div>
               <div>
-                <label htmlFor="transcript-text" className="mb-2 block text-sm font-semibold text-slate-700">Video transcript</label>
+                <label htmlFor="transcript-text" className="mb-2 block text-sm font-semibold text-slate-700">Transcript (optional fallback)</label>
                 <textarea id="transcript-text" value={transcriptText} onChange={(event) => {
                   setTranscriptText(event.target.value); setUpload(null); setResult(null); setError("");
-                }} rows={8} maxLength={150000} placeholder="Paste transcript text you are allowed to use"
+                }} rows={6} maxLength={150000} placeholder="If automatic captions cannot be fetched, paste the transcript here"
                   className="w-full resize-y rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-indigo-400" />
-                <p className="mt-2 text-xs text-slate-500">Open YouTube’s transcript panel, copy the transcript, then paste it here. MindKoto will index the text without fetching or downloading the video.</p>
+                <p className="mt-2 text-xs text-slate-500">Open YouTube’s transcript panel and copy its text. When text is provided, MindKoto indexes it directly instead of fetching captions.</p>
               </div>
             </div>}
 
@@ -1064,10 +1049,10 @@ export default function Home() {
             <div className="mt-5 flex flex-wrap gap-3">
               <button
                 onClick={handleUpload}
-                disabled={(sourceType === "pdf" ? !file : sourceType === "transcript" ? !youtubeUrl.trim() || !transcriptText.trim() : !youtubeUrl.trim()) || loading || generating}
+                disabled={(sourceType === "pdf" ? !file : !youtubeUrl.trim()) || loading || generating}
                 className="rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-40"
               >
-                {loading ? (sourceType === "pdf" ? "Processing PDF..." : "Processing video...") : (sourceType === "pdf" ? "Upload PDF" : sourceType === "transcript" ? "Process Transcript" : "Process Video")}
+                {loading ? (sourceType === "pdf" ? "Processing PDF..." : "Processing video...") : (sourceType === "pdf" ? "Upload PDF" : transcriptText.trim() ? "Process Transcript" : "Process Video")}
               </button>
 
               {upload && (
