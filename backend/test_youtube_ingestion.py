@@ -1,6 +1,6 @@
 import unittest
 
-from app.services.ingestion.chunker import chunk_transcript
+from app.services.ingestion.chunker import chunk_transcript, chunk_transcript_text
 from app.services.ingestion.youtube_transcript import parse_video_id
 
 
@@ -30,6 +30,13 @@ class YouTubeIngestionTests(unittest.TestCase):
         self.assertEqual(chunks[0]["start_time"], 12.5)
         self.assertEqual(chunks[0]["end_time"], 18.0)
         self.assertIn("First caption Second caption", chunks[0]["text"])
+
+    def test_user_provided_transcript_uses_shared_chunk_format(self):
+        chunks = chunk_transcript_text("Machine learning. " * 100, chunk_size=80, overlap=10)
+        self.assertGreater(len(chunks), 1)
+        self.assertEqual(chunks[0]["chunk_id"], 1)
+        self.assertEqual(chunks[1]["chunk_index"], 1)
+        self.assertTrue(all(chunk["text"].strip() for chunk in chunks))
 
 if __name__ == "__main__":
     unittest.main()

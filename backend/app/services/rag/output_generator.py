@@ -65,6 +65,8 @@ def build_source_context(chunks: List[Dict[str, Any]]) -> str:
             start = max(0, int(float(metadata["start_time"])))
             end = max(start, int(float(metadata.get("end_time", start))))
             source = f"[Video timestamp {start // 60:02d}:{start % 60:02d}–{end // 60:02d}:{end % 60:02d}]"
+        elif metadata.get("source_type") == "youtube_transcript":
+            source = "[User-provided YouTube transcript]"
         else:
             page = metadata.get("page_number", "Unknown")
             source = f"[Source page {page}]"
@@ -239,7 +241,7 @@ SOURCE RULES:
 - Explain concepts in simple student-friendly language.
 - Preserve important technical terminology.
 - Include source page numbers where available.
-- For video sources, do not invent page numbers: use an empty source_pages list and cite the provided timestamp in the relevant text where useful.
+- For video sources, do not invent page numbers: use an empty source_pages list. Cite a timestamp in the relevant text only when one is present in the source material.
 - Return one valid JSON object only.
 - Do not use Markdown fences.
 - Do not add introductory or concluding text outside JSON.

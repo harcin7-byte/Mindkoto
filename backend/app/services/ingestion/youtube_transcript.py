@@ -50,11 +50,17 @@ def _video_title(video_id: str) -> str:
         return "YouTube video"
 
 
+def video_metadata(url: str) -> dict:
+    video_id = parse_video_id(url)
+    return {"video_id": video_id, "title": _video_title(video_id)}
+
+
 def extract_youtube_transcript(url: str) -> dict:
     from youtube_transcript_api import YouTubeTranscriptApi
 
-    video_id = parse_video_id(url)
-    title = _video_title(video_id)
+    metadata = video_metadata(url)
+    video_id = metadata["video_id"]
+    title = metadata["title"]
     api = YouTubeTranscriptApi()
 
     try:

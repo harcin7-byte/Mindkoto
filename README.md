@@ -14,6 +14,7 @@ MindKoto turns study PDFs and YouTube captions into structured learning material
 - Upload text based PDF files up to 20 MB locally (production accepts PDFs up to 4 MB because of Vercel function request limits).
 - Process public YouTube videos when captions are available. MindKoto extracts transcript text and timestamps without downloading video files; caption availability depends on the video.
 - YouTube may block transcript requests from Vercel's cloud IPs even when a video is public and has captions. MindKoto reports this as an access limitation; it does not route around YouTube's block.
+- If automatic transcript retrieval is blocked, paste transcript text you are permitted to use. MindKoto will send it through the same chunking, embedding, retrieval, and study-resource pipeline.
 - Extract selectable PDF text, split it into chunks, and index it with multilingual embeddings. Local development stores vectors in ChromaDB; production stores vectors and PDFs in private Vercel Blob storage.
 - Generate all five study resources in a selected language using the Groq API. PDF page references and YouTube transcript timestamps are included in source context.
 - Check backend health at `/health` and browse API documentation at `/docs` while the backend is running.
@@ -80,6 +81,7 @@ Open [http://localhost:3000](http://localhost:3000). Keep the backend running wh
 | `GET` | `/health` | Health check |
 | `POST` | `/api/v1/sources/ingest` | Upload and index a PDF (`multipart/form-data`, field `file`) |
 | `POST` | `/api/v1/sources/youtube` | Process a YouTube URL with publicly available captions (`application/json`, `{ "url": "..." }`) |
+| `POST` | `/api/v1/sources/transcript` | Index a user-provided YouTube transcript (`application/json`, `{ "url": "...", "transcript": "..." }`) |
 | `POST` | `/api/v1/sources/{source_id}/generate?language=English` | Generate study materials for an indexed PDF or YouTube transcript |
 
 ## Deploy

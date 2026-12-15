@@ -130,3 +130,19 @@ def chunk_transcript(
 
     emit(buffered)
     return all_chunks
+
+
+def chunk_transcript_text(
+    text: str,
+    chunk_size: int = 1200,
+    overlap: int = 200,
+) -> List[Dict]:
+    """Chunk transcript text supplied by the user when server fetch is blocked."""
+    return [
+        {
+            "chunk_id": index + 1,
+            "chunk_index": index,
+            "text": content,
+        }
+        for index, content in enumerate(chunk_text(text, chunk_size, overlap))
+    ]

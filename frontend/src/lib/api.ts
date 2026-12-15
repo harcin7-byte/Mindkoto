@@ -4,7 +4,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL;
 export interface SourceResponse {
   success: boolean;
   source_id: string;
-  source_type?: "pdf" | "youtube";
+  source_type?: "pdf" | "youtube" | "youtube_transcript";
   filename?: string;
   video_title?: string;
   status: string;
@@ -69,6 +69,21 @@ export async function processYouTube(url: string): Promise<SourceResponse> {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ url }),
+  });
+  return handleResponse<SourceResponse>(response);
+}
+
+export async function processTranscript(
+  url: string,
+  transcript: string
+): Promise<SourceResponse> {
+  if (!API_URL) {
+    throw new Error("API URL is missing. Check frontend/.env.local");
+  }
+  const response = await fetch(`${API_URL}/api/v1/sources/transcript`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url, transcript }),
   });
   return handleResponse<SourceResponse>(response);
 }

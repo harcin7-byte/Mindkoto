@@ -5,11 +5,16 @@ from pathlib import Path
 from uuid import uuid4
 
 from app.services.ingestion.pdf_parser import extract_pdf_content
-from app.services.ingestion.chunker import chunk_pages, chunk_transcript
+from app.services.ingestion.chunker import (
+    chunk_pages,
+    chunk_transcript,
+    chunk_transcript_text,
+)
 from app.services.rag.vector_store import store_chunks
 from app.services.ingestion.youtube_transcript import (
     TranscriptAccessBlockedError,
     extract_youtube_transcript,
+    video_metadata,
 )
 from pydantic import BaseModel, Field
 
@@ -29,6 +34,10 @@ MAX_FILE_SIZE = MAX_FILE_SIZE_MB * 1024 * 1024
 
 class YouTubeRequest(BaseModel):
     url: str = Field(min_length=8, max_length=2048)
+
+
+class TranscriptRequest(YouTubeRequest):
+    transcript: str = Field(min_length=1, max_length=150000)
 
 
 @router.post("/ingest")
@@ -163,4 +172,38 @@ def ingest_youtube(request: YouTubeRequest):
         raise HTTPException(
             status_code=502,
             detail="Video processing failed while extracting captions or creating embeddings.",
+        ) from error
+
+
+@router.post("/transcript")
+def ingest_user_transcript(request: TranscriptRequest):
+    try:
+        metadata = video_metadata(request.url)
+        chunks = chunk_transcript_text(request.transcript)
+        if not chunks:
+            raise HTTPException(status_code=422, detail="Transcript text is empty.")
+        source_id = str(uuid4())
+        for chunk in chunks:
+            chunk["video_title"] = metadata["title"]
+            chunk["video_id"] = metadata["video_id"]
+            chunk["source_type"] = "youtube_transcript"
+        stored_chunks = store_chunks(source_id=source_id, chunks=chunks)
+        return {
+            "success": True,
+            "source_id": source_id,
+            "source_type": "youtube_transcript",
+            "video_title": metadata["title"],
+            "status": "ready",
+            "total_chunks": len(chunks),
+            "stored_chunks": stored_chunks,
+            "message": "Provided transcript processed and indexed successfully.",
+        }
+    except HTTPException:
+        raise
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except Exception as error:
+        raise HTTPException(
+            status_code=502,
+            detail="Transcript processing failed while creating embeddings.",
         ) from error
