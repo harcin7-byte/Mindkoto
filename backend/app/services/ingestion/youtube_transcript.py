@@ -61,7 +61,9 @@ def extract_youtube_transcript(url: str) -> dict:
         transcripts = api.list(video_id)
         available = list(transcripts)
         if not available:
-            raise ValueError("This video has no available captions or transcript.")
+            raise TranscriptAccessBlockedError(
+                "Vercel could not read this video's caption list. This does not confirm the captions are disabled; YouTube may be restricting transcript requests from cloud servers."
+            )
         # Prefer English/Hindi captions when available, then use any published
         # transcript so videos in other languages remain supported.
         transcript = next(
@@ -74,17 +76,24 @@ def extract_youtube_transcript(url: str) -> dict:
             {"text": item.text, "start": item.start, "duration": item.duration}
             for item in fetched
         ]
-    except ValueError:
-        raise
     except Exception as error:
-        if type(error).__name__ in {"RequestBlocked", "IpBlocked", "RetryError"}:
+        error_name = type(error).__name__
+        if error_name in {"TranscriptsDisabled", "NoTranscriptFound"}:
+            raise ValueError(
+                "YouTube reports that this video has no available captions."
+            ) from error
+        if error_name in {
+            "RequestBlocked",
+            "IpBlocked",
+            "RetryError",
+            "YouTubeRequestFailed",
+        }:
             raise TranscriptAccessBlockedError(
-                "YouTube is blocking transcript requests from this Vercel server, even though the video may be public and have captions. "
-                "This link cannot be imported from production. If you have permission to use the transcript, save it as a PDF and upload that instead."
+                "Vercel could not retrieve this video's transcript. The video may be public and have captions; YouTube can still block requests from cloud servers."
             ) from error
         # Avoid exposing implementation details or upstream response data.
-        raise ValueError(
-            "Captions are unavailable for this video. Check that captions are enabled and the video is publicly accessible."
+        raise TranscriptAccessBlockedError(
+            "Vercel could not retrieve this video's transcript. This does not confirm that captions are disabled; YouTube may be restricting cloud-server requests."
         ) from error
 
     if not segments:
